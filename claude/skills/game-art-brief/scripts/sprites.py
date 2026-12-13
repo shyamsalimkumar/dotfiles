@@ -117,6 +117,20 @@ def set_nearest_filter(project_file):
     return True
 
 
+def keep_credits_csv(png):
+    """Godot imports every .csv as a translation table; keep the credits file as-is."""
+    kept = []
+    for csv in png.parent.glob(f"{png.stem}*_CREDITS.csv"):
+        meta = csv.with_name(csv.name + ".import")
+        if meta.exists() and 'importer="keep"' in meta.read_text():
+            continue
+        for stale in csv.parent.glob(f"{csv.stem}.*.translation"):
+            stale.unlink()
+        meta.write_text('[remap]\n\nimporter="keep"\n')
+        kept.append(csv.name)
+    return kept
+
+
 def godot(args):
     """Write a SpriteFrames .tres (for AnimatedSprite2D) next to the sheet."""
     png = Path(args.png).resolve()
@@ -141,8 +155,10 @@ def godot(args):
     dest = png.with_name(png.stem + "_frames.tres")
     dest.write_text(tres)
     changed = set_nearest_filter(root / "project.godot")
+    kept = keep_credits_csv(png)
     print(f"wrote {dest.relative_to(root)} ({len(anims)} animations)"
-          + ("; set default texture filter to Nearest in project.godot" if changed else ""))
+          + ("; set default texture filter to Nearest in project.godot" if changed else "")
+          + (f"; {', '.join(kept)} kept as a plain file, not a translation" if kept else ""))
 
 
 def main():
